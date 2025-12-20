@@ -3,13 +3,141 @@
 
 // Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
 // Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+//   output   = "../generated/prisma"
 
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+model MigrationLock {
+  id       String  @id @unique @default(uuid())
+  isLocked Boolean
+  lockedBy String
+  uid      String
+  gid      String
+  env      String
+  os       String
+}
+
+model Migration {
+  id       String @id @unique @default(uuid())
+  username String
+  uid      String
+  gid      String
+  env      String
+  os       String
+  name     String
+}
+
+model Role {
+  id                  String       @id @default(uuid())
+  roleName            String
+  roleDescription     String?
+  isSystem            Boolean      @default(false)
+  isAdmin             Boolean      @default(false)
+  isSuperAdmin        Boolean      @default(false)
+  isSuperAdminCreated Boolean      @default(false)
+  status              Boolean      @default(true)
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+  createdBy           String?
+  updatedBy           String?
+  Permission          Permission[]
+  users               User[]
+}
+
+model Permission {
+  id         String   @id @default(uuid())
+  moduleName String
+  all        Boolean  @default(false)
+  view       Boolean  @default(false)
+  edit       Boolean  @default(false)
+  delete     Boolean  @default(false)
+  add        Boolean  @default(false)
+  role       Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  roleId     String
+  sortId     Float
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model User {
+  id         String    @id @default(uuid())
+  email      String    @unique
+  firstName  String?
+  lastName   String?
+  fullName   String?
+  password   String?
+  profileImg String?
+  lastLogin  DateTime?
+  isVerified Boolean   @default(false)
+  isDeleted  Boolean   @default(false)
+  isActive   Boolean   @default(true)
+  isInvited  Boolean   @default(false)
+  createdBy  String?
+  updatedBy  String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  roleId String
+  role   Role   @relation(fields: [roleId], references: [id])
+
+  ForgotPasswordToken ForgotPasswordToken[]
+  AccessToken         AccessToken[]
+  invitedBy           Invitations[]         @relation("invitedBy")
+  invitedTo           Invitations[]         @relation("invitedTo")
+  VerifyUserToken     VerifyUserToken[]
+
+  @@index([email])
+}
+
+model AccessToken {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerifyUserToken {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model ForgotPasswordToken {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Invitations {
+  id              String @id @default(uuid())
+  invitedByUserId String
+  invitedBy       User   @relation("invitedBy", fields: [invitedByUserId], references: [id])
+  invitedToUserId String
+  invitedTo       User   @relation("invitedTo", fields: [invitedToUserId], references: [id])
+
+  invitationStatus InvitationStatus
+  invitationToken  String
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+}
+
+enum InvitationStatus {
+  Pending
+  Accepted
+  Rejected
 }
